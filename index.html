@@ -1,0 +1,61 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Our Love Story · 我们的故事</title>
+
+  <link rel="stylesheet" href="styles/base.css?v=6" />
+  <link rel="stylesheet" href="styles/ui.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-meet.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-gallery.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-game.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-flappy.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-secrets.css?v=6" />
+  <link rel="stylesheet" href="styles/chapter-finale.css?v=6" />
+</head>
+<body>
+
+  <!-- 应用主容器：章节会挂载到这里 -->
+  <div id="app" class="app"></div>
+
+  <!-- 顶部 HUD：章节进度 & 导航 -->
+  <header id="hud" class="hud" aria-label="章节导航">
+    <div class="hud-left">
+      <div class="hud-brand">Our&nbsp;Love&nbsp;Story</div>
+      <div class="hud-days" id="hudDays"></div>
+    </div>
+    <nav class="hud-dots" id="hudDots"></nav>
+    <button class="hud-reset" id="hudReset" title="重新开始">↻</button>
+  </header>
+
+  <!-- 章节过渡遮罩 -->
+  <div id="transition" class="transition" aria-hidden="true"></div>
+
+  <!-- ============ 脚本加载顺序 ============ -->
+  <!-- 1. 创建全局命名空间 -->
+  <script>window.LoveStory = { chapters: {}, games: {}, utils: {}, components: {}, config: {}, hud: null, progression: null };</script>
+
+  <!-- 2. 核心工具 & 配置 -->
+  <script src="src/utils.js?v=6"></script>
+  <script src="src/config.js?v=6"></script>
+  <script src="src/components/character.js?v=6"></script>
+  <script src="src/progression.js?v=6"></script>
+
+  <!-- 3. 章节模块 -->
+  <script src="src/chapters/meet.js?v=6"></script>
+  <script src="src/chapters/gallery.js?v=6"></script>
+  <script src="src/chapters/game.js?v=6"></script>
+  <script src="src/chapters/flappy.js?v=6"></script>
+  <script src="src/chapters/secrets.js?v=6"></script>
+  <script src="src/chapters/finale.js?v=6"></script>
+
+  <!-- 4. 小游戏 -->
+  <script src="src/games/catchHearts.js?v=6"></script>
+  <script src="src/games/flappyHeart.js?v=6"></script>
+  <script src="src/games/secretMatch.js?v=6"></script>
+
+  <!-- 5. 启动 -->
+  <script src="src/main.js?v=6"></script>
+</body>
+</html>

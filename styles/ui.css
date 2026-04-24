@@ -1,0 +1,124 @@
+/* ==========================================================
+   ui.css — HUD / 导航 / 章节进度 / 通用按钮
+   ========================================================== */
+
+/* ---------- HUD 容器 ---------- */
+.hud {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  color: #fff;
+  pointer-events: none; /* 只有子按钮可交互 */
+  background: linear-gradient(180deg, rgba(13,18,41,0.55) 0%, rgba(13,18,41,0) 100%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.hud > * { pointer-events: auto; }
+
+.hud-left { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.hud-brand {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  background: linear-gradient(135deg, #fff 0%, #ffd4a6 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+}
+.hud-days {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.75);
+}
+
+/* ---------- 章节圆点导航 ---------- */
+.hud-dots {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.hud-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  opacity: 0.55;
+  cursor: not-allowed;
+  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.hud-dot.unlocked { cursor: pointer; opacity: 0.85; }
+.hud-dot.unlocked:hover { opacity: 1; transform: translateY(-1px); }
+.hud-dot.active { opacity: 1; }
+
+.dot-core {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.08);
+  transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.hud-dot.unlocked .dot-core {
+  background: rgba(255,255,255,0.8);
+}
+.hud-dot.active .dot-core {
+  background: linear-gradient(135deg, #ffcf5c, #ff4d6d);
+  box-shadow: 0 0 0 4px rgba(255,120,160,0.25), 0 0 14px rgba(255,140,80,0.7);
+  transform: scale(1.25);
+}
+.dot-label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.85);
+  white-space: nowrap;
+}
+
+/* ---------- 重置按钮 ---------- */
+.hud-reset {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.8);
+  font-size: 16px;
+  transition: transform 0.3s var(--ease), background 0.3s var(--ease);
+}
+.hud-reset:hover {
+  background: rgba(255,255,255,0.18);
+  transform: rotate(180deg);
+}
+
+/* ---------- 通用按钮 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.25);
+  background: linear-gradient(135deg, rgba(255,180,120,0.25), rgba(255,120,180,0.25));
+  color: #fff;
+  font-size: 14px;
+  letter-spacing: 3px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), background 0.3s var(--ease);
+}
+.btn:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, rgba(255,180,120,0.45), rgba(255,120,180,0.45));
+  box-shadow: 0 16px 36px rgba(255,140,90,0.28);
+}
+.btn svg { width: 16px; height: 16px; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 720px) {
+  .hud { padding: 10px 14px; }
+  .hud-brand { font-size: 14px; letter-spacing: 2px; }
+  .hud-days  { display: none; }
+  .hud-dots  { gap: 14px; }
+  .dot-label { display: none; }
+}

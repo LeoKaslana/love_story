@@ -1,0 +1,112 @@
+/* ==========================================================
+   chapter-flappy.css — 章节 4：同行《让一颗心不再孤单》
+   背景 / 心电图 / 闪屏 / HUD 直接复用 chapter-game.css 里
+   的同名 class（.ecg-wrap / .catch-flash / .game-topbar …）
+   ========================================================== */
+
+.scene-flappy {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b2647 0%, #472a56 55%, #2d1645 100%);
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;        /* 提示可点击让心扑动 */
+}
+
+/* 星点背景（与 .scene-game 一致） */
+.scene-flappy::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 10% 20%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 24% 58%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 40% 12%, #fff, transparent 60%),
+    radial-gradient(1px   1px   at 58% 72%, #fff, transparent 60%),
+    radial-gradient(1.4px 1.4px at 72% 28%, #fff, transparent 60%),
+    radial-gradient(1.2px 1.2px at 88% 64%, #fff, transparent 60%),
+    radial-gradient(1.5px 1.5px at 92% 12%, #fff, transparent 60%);
+  opacity: 0.75;
+  animation: twinkle 5s ease-in-out infinite alternate;
+}
+
+/* Canvas 位于词语场之上：柱子/心心会自然遮挡词语那块区域 */
+.scene-flappy .game-stage { z-index: 3; }
+.scene-flappy .flappy-canvas { position: absolute; inset: 0; }
+
+/* ------- 漂浮词语场 ------- */
+.word-field {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.floater {
+  position: absolute;
+  transform: translate(-50%, -50%);   /* 用百分比定位时保持字心对齐 */
+  font-weight: 300;
+  letter-spacing: 6px;
+  white-space: nowrap;
+  user-select: none;
+  /* 基础漂浮动画 */
+  animation: floatDrift 10s ease-in-out infinite alternate;
+  transition: color 0.4s ease, text-shadow 0.4s ease, font-weight 0.4s ease;
+}
+
+/* 负面词：冷色 / 模糊 / 低饱和 */
+.floater.is-bad {
+  color: rgba(200, 210, 230, 0.35);
+  text-shadow: 0 0 10px rgba(140, 160, 200, 0.25);
+  font-weight: 300;
+}
+
+/* 正面词：温暖粉 / 微光 */
+.floater.is-good {
+  color: rgba(255, 200, 225, 0.75);
+  text-shadow:
+    0 0 14px rgba(255, 150, 190, 0.8),
+    0 0 28px rgba(255, 150, 190, 0.3);
+  font-weight: 500;
+  letter-spacing: 5px;
+}
+
+/* 烟消云散（600ms） */
+.floater.dissolve {
+  animation: wordDissolve 0.62s ease-out forwards;
+}
+/* 重新浮现（900ms） */
+.floater.appear {
+  animation: wordAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes floatDrift {
+  0%   { transform: translate(-50%, -50%) translate(  0px,   0px) rotate(  0deg); }
+  50%  { transform: translate(-50%, -50%) translate( 10px, -14px) rotate(  2deg); }
+  100% { transform: translate(-50%, -50%) translate(-10px,  10px) rotate( -2deg); }
+}
+
+@keyframes wordDissolve {
+  0%   { opacity: 1; filter: blur(0);    transform: translate(-50%, -50%) scale(1)    rotate(0); letter-spacing: 6px; }
+  30%  { opacity: 1; filter: blur(2px);  transform: translate(-50%, -60%) scale(1.15) rotate(-4deg); letter-spacing: 12px; }
+  100% { opacity: 0; filter: blur(14px); transform: translate(-50%, -80%) scale(1.6)  rotate(-8deg); letter-spacing: 24px; }
+}
+
+@keyframes wordAppear {
+  0%   { opacity: 0; filter: blur(10px); transform: translate(-50%, -50%) scale(0.6); letter-spacing: 2px; }
+  50%  { opacity: 1; filter: blur(0);    transform: translate(-50%, -50%) scale(1.15); letter-spacing: 8px; }
+  100% { opacity: 1; filter: blur(0);    transform: translate(-50%, -50%) scale(1);    letter-spacing: 5px; }
+}
+
+/* ------- Flappy 关卡自己的"提示" 覆盖 ------- */
+/* 游戏第一次还没开始前，中心提示"点击开始"气泡 */
+.scene-flappy .game-hint {
+  animation: hintBreath 2.4s ease-in-out infinite;
+}
+@keyframes hintBreath {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}

@@ -1,0 +1,98 @@
+/* ==========================================================
+   chapter-finale.css — 章节 4：未来（结尾）
+   ========================================================== */
+
+.scene-finale {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #1b2647 0%, #2d2756 50%, #120a2e 100%);
+  color: #fff;
+  overflow: hidden;
+}
+
+.scene-finale::before {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(1200px 600px at 50% 10%, rgba(255,180,120,0.18), transparent 60%),
+    radial-gradient(800px  500px at 20% 90%, rgba(120,140,255,0.18), transparent 60%),
+    radial-gradient(900px  500px at 85% 85%, rgba(255,120,180,0.18), transparent 60%);
+  pointer-events: none;
+}
+.scene-finale::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, #fff, transparent 60%),
+    radial-gradient(1.4px 1.4px at 22% 68%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 38% 12%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 51% 82%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 66% 24%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 74% 56%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 85% 14%, #fff, transparent 60%),
+    radial-gradient(1.3px 1.3px at 92% 72%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 5% 88%,  #fff, transparent 60%),
+    radial-gradient(1.2px 1.2px at 45% 44%, #fff, transparent 60%);
+  opacity: 0.85;
+  animation: twinkle 5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.finale-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 0 24px;
+  max-width: 900px;
+}
+.finale-kicker {
+  font-size: 12px;
+  letter-spacing: 8px;
+  color: rgba(255, 214, 170, 0.9);
+  margin-bottom: 28px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fIn 0.9s var(--ease) forwards 0.2s;
+}
+.finale-title {
+  font-size: clamp(44px, 8vw, 96px);
+  font-weight: 700;
+  letter-spacing: 6px;
+  line-height: 1.1;
+  background: linear-gradient(180deg, #ffffff 0%, #ffcf9d 60%, #ff8a3d 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  margin-bottom: 22px;
+  display: inline-block;
+}
+.finale-title .w {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(40px) scale(0.9);
+  filter: blur(8px);
+  animation: fIn 0.85s var(--ease) forwards;
+}
+.finale-title .w.wide { letter-spacing: 4px; margin-left: 6px; }
+
+.finale-subtitle {
+  font-size: clamp(14px, 1.6vw, 18px);
+  color: rgba(255,255,255,0.75);
+  letter-spacing: 2px;
+  margin-bottom: 42px;
+  opacity: 0;
+  animation: fIn 0.9s var(--ease) forwards 1s;
+}
+.finale-btn {
+  opacity: 0;
+  transform: translateY(14px);
+  animation: fIn 0.9s var(--ease) forwards 1.2s;
+}
+
+@keyframes fIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}

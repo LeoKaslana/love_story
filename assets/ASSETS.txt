@@ -1,0 +1,56 @@
+================================================================
+  Our Love Story · 素材资源目录说明
+================================================================
+
+把你们的素材放到对应文件夹，然后在 src/config.js 里引用即可。
+目前所有角色/照片/背景/音频都用 SVG / 渐变占位，随时可无痛替换。
+
+./characters/        角色 PNG（人物立绘、纸飞机里的小孩…）
+    建议尺寸：正方形 ~512x512，背景透明 PNG
+    示例文件：
+        kid.png         纸飞机上那个小孩（当前是 SVG 占位）
+        partner.png     对象的形象（预留）
+
+    引用方式（在 src/config.js 中修改）：
+        assets: {
+          characters: {
+            kid: { type: 'image', src: 'assets/characters/kid.png' },
+          }
+        }
+
+./photos/            章节 2（时光）照片墙里的照片
+    建议尺寸：竖向 4:5，长边不低于 800px，JPG/WebP
+    示例文件：001.jpg, 002.jpg, …
+
+    引用方式（在 src/config.js 中追加数组元素）：
+        photos: [
+          { src: 'assets/photos/001.jpg', date: '2020-05-20', caption: '初次相遇' },
+          { src: 'assets/photos/002.jpg', date: '2020-08-12', caption: '第一次旅行' },
+          ...
+        ]
+
+./backgrounds/       章节背景图
+    示例：meet.jpg / gallery.jpg / finale.jpg
+    引用方式：
+        backgrounds: { meet: 'assets/backgrounds/meet.jpg', ... }
+
+./game_hearts/       章节 3（接爱心）每一颗心对应的照片
+    命名必须严格为：
+        game_heart_1.jpg, game_heart_2.jpg, ... game_heart_20.jpg
+    放好后打开 src/config.js，把 gameHearts.useImage 改为 true
+
+./game_heart.md      章节 3 接爱心时每一颗心对应的文案
+    一行一句，共 20 行（已提供示例，直接编辑该文件即可）
+    也可以在 src/config.js -> gameHearts.texts 里填数组
+
+./audio/             背景音乐与音效
+    示例：bgm.mp3 / catch.mp3 / arrive.mp3
+    引用方式：
+        audio: { bgm: 'assets/audio/bgm.mp3', sfx: { catch: 'assets/audio/catch.mp3' } }
+
+================================================================
+  更新占位图 → 实际素材的步骤：
+    1. 把 PNG/JPG/MP3 拖进对应文件夹
+    2. 打开 src/config.js，填写 / 修改对应字段
+    3. 刷新 index.html（Ctrl+F5）即可看到新素材
+================================================================

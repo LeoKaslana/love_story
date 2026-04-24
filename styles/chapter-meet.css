@@ -1,0 +1,284 @@
+/* ==========================================================
+   chapter-meet.css — 章节 1：相遇（纸飞机拖拽）
+   （由原 style.css 中 scene-flight 部分迁移而来，保留所有效果）
+   ========================================================== */
+
+/* 所有样式仅作用在 .scene-flight 内部，避免污染其它章节 */
+
+.scene-flight {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  background: linear-gradient(180deg,
+    #4d7fbf 0%,
+    #7aa0d2 28%,
+    #f9b88f 68%,
+    #ffd9c7 100%);
+}
+
+/* ---------- 天空 / 太阳 ---------- */
+.scene-flight .sky { position: absolute; inset: 0; overflow: hidden; }
+
+.scene-flight .sun {
+  position: absolute;
+  top: 18%; right: 16%;
+  width: 150px; height: 150px;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255,244,210,1) 0%,
+    rgba(255,220,170,0.95) 35%,
+    rgba(255,180,120,0.0) 72%);
+  border-radius: 50%;
+  filter: blur(1px);
+  animation: sunPulse 6s ease-in-out infinite;
+}
+@keyframes sunPulse {
+  0%,100% { transform: scale(1);    opacity: 0.95; }
+  50%     { transform: scale(1.08); opacity: 1;    }
+}
+
+/* ---------- 云朵 ---------- */
+.scene-flight .cloud {
+  position: absolute;
+  background:
+    radial-gradient(closest-side at 30% 50%, #fff 0 60%, rgba(255,255,255,0) 100%),
+    radial-gradient(closest-side at 55% 35%, #fff 0 55%, rgba(255,255,255,0) 100%),
+    radial-gradient(closest-side at 75% 55%, #fff 0 60%, rgba(255,255,255,0) 100%),
+    radial-gradient(closest-side at 50% 70%, #fff 0 60%, rgba(255,255,255,0) 100%);
+  opacity: 0.9;
+  filter: blur(0.5px);
+  pointer-events: none;
+}
+.scene-flight .cloud-1 { width: 280px; height: 90px;  top: 12%; left: -10%; animation: drift1 60s linear infinite; }
+.scene-flight .cloud-2 { width: 220px; height: 70px;  top: 28%; left: 40%;  animation: drift2 80s linear infinite; opacity: 0.75; }
+.scene-flight .cloud-3 { width: 340px; height: 110px; top: 44%; left: 70%;  animation: drift1 90s linear infinite; opacity: 0.85; }
+.scene-flight .cloud-4 { width: 180px; height: 60px;  top: 58%; left: 10%;  animation: drift2 70s linear infinite; opacity: 0.7; }
+.scene-flight .cloud-5 { width: 260px; height: 80px;  top:  8%; left: 60%;  animation: drift1 100s linear infinite; opacity: 0.8; }
+.scene-flight .cloud-6 { width: 200px; height: 68px;  top: 38%; left: 25%;  animation: drift2 75s linear infinite; opacity: 0.7; }
+.scene-flight .cloud-7 { width: 300px; height: 92px;  top: 18%; left: 85%;  animation: drift2 95s linear infinite; opacity: 0.85; }
+
+.scene-flight .cloud.wisp {
+  height: 8px !important;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 25%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.55) 75%, transparent 100%) !important;
+  border-radius: 999px; filter: blur(1.8px); opacity: 0.85;
+}
+.scene-flight .wisp-1 { width: 260px; top: 22%; left: -10%; animation: drift1 120s linear infinite; }
+.scene-flight .wisp-2 { width: 200px; top: 36%; left: 50%;  animation: drift2 140s linear infinite; opacity: 0.65; }
+.scene-flight .wisp-3 { width: 320px; top: 50%; left: 15%;  animation: drift1 160s linear infinite; opacity: 0.7; }
+
+@keyframes drift1 { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+@keyframes drift2 { from { transform: translateX(0); } to { transform: translateX(-130vw); } }
+
+/* ---------- 飞鸟 ---------- */
+.scene-flight .birds { position: absolute; inset: 0; pointer-events: none; }
+.scene-flight .bird  { position: absolute; width: 28px; height: 14px; opacity: 0.85; will-change: transform; }
+.scene-flight .bird svg { width: 100%; height: 100%; display: block; animation: birdBob 1s ease-in-out infinite; }
+.scene-flight .bird-1 { top: 24%; animation: birdCross 42s linear infinite; }
+.scene-flight .bird-2 { top: 30%; width: 22px; height: 11px; animation: birdCross 54s linear -10s infinite; opacity: 0.75; }
+.scene-flight .bird-3 { top: 37%; width: 20px; height: 10px; animation: birdCross 62s linear -22s infinite; opacity: 0.7; }
+.scene-flight .bird-2 svg { animation-duration: 0.85s; }
+.scene-flight .bird-3 svg { animation-duration: 0.75s; }
+@keyframes birdCross { 0% { transform: translateX(-8vw); } 100% { transform: translateX(112vw); } }
+@keyframes birdBob   { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-4px) scaleY(0.85); } }
+
+/* ---------- 山脉 ---------- */
+.scene-flight .mountains { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; display: block; }
+
+/* ---------- 花瓣 / 萤火 / 星光 ---------- */
+.scene-flight .petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.scene-flight .petal {
+  position: absolute; top: -4vh;
+  width: 10px; height: 6px;
+  background: linear-gradient(135deg, #ffd0d0, #ff9fb8);
+  border-radius: 50% 10% 50% 10%;
+  opacity: 0; filter: blur(0.3px);
+  animation: petalFall 18s linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes petalFall {
+  0% { transform: translate3d(0,0,0) rotate(0deg); opacity: 0; }
+  8% { opacity: 0.9; }
+  90% { opacity: 0.6; }
+  100% { transform: translate3d(var(--dx,60px), 115vh, 0) rotate(var(--r,360deg)); opacity: 0; }
+}
+.scene-flight .petal.p1  { left:  5%; animation-delay: -2s;  animation-duration: 18s; --dx:  60px; --r:  400deg; }
+.scene-flight .petal.p2  { left: 12%; animation-delay: -7s;  animation-duration: 14s; --dx: -40px; --r:  380deg; background: linear-gradient(135deg,#fff2b8,#ffcd72); width: 8px; height: 5px; }
+.scene-flight .petal.p3  { left: 20%; animation-delay: -12s; animation-duration: 20s; --dx:  80px; --r: -360deg; }
+.scene-flight .petal.p4  { left: 28%; animation-delay: -5s;  animation-duration: 16s; --dx: -60px; --r:  340deg; }
+.scene-flight .petal.p5  { left: 36%; animation-delay: -15s; animation-duration: 22s; --dx: 100px; --r:  420deg; background: linear-gradient(135deg,#ffe5b8,#ffc084); width: 9px; height: 5px; }
+.scene-flight .petal.p6  { left: 44%; animation-delay: -8s;  animation-duration: 17s; --dx: -70px; --r: -380deg; }
+.scene-flight .petal.p7  { left: 52%; animation-delay: -3s;  animation-duration: 19s; --dx:  50px; --r:  360deg; background: linear-gradient(135deg,#fff2b8,#ffcd72); }
+.scene-flight .petal.p8  { left: 60%; animation-delay: -14s; animation-duration: 15s; --dx: -80px; --r:  400deg; }
+.scene-flight .petal.p9  { left: 68%; animation-delay: -6s;  animation-duration: 21s; --dx:  60px; --r: -360deg; }
+.scene-flight .petal.p10 { left: 76%; animation-delay: -10s; animation-duration: 18s; --dx: -50px; --r:  360deg; background: linear-gradient(135deg,#ffd0d0,#ff9fb8); }
+.scene-flight .petal.p11 { left: 84%; animation-delay: -1s;  animation-duration: 17s; --dx:  40px; --r:  420deg; }
+.scene-flight .petal.p12 { left: 92%; animation-delay: -18s; animation-duration: 23s; --dx: -90px; --r: -400deg; background: linear-gradient(135deg,#fff2b8,#ffcd72); width: 7px; height: 4px; }
+.scene-flight .petal.p13 { left: 16%; animation-delay: -13s; animation-duration: 20s; --dx:  70px; --r:  360deg; }
+.scene-flight .petal.p14 { left: 48%; animation-delay: -4s;  animation-duration: 15s; --dx: -60px; --r:  380deg; }
+.scene-flight .petal.p15 { left: 72%; animation-delay: -9s;  animation-duration: 19s; --dx:  80px; --r: -360deg; background: linear-gradient(135deg,#ffe5b8,#ffc084); }
+.scene-flight .petal.p16 { left: 88%; animation-delay: -16s; animation-duration: 22s; --dx: -70px; --r:  400deg; }
+
+.scene-flight .fireflies { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.scene-flight .firefly {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,210,1) 0%, rgba(255,220,150,0.6) 50%, rgba(255,220,150,0) 80%);
+  box-shadow: 0 0 10px rgba(255,230,170,0.8), 0 0 18px rgba(255,200,120,0.4);
+  opacity: 0; animation: flyAround 14s ease-in-out infinite, flicker 2.3s ease-in-out infinite;
+}
+.scene-flight .f1 { top: 70%; left: 10%; animation-delay: 0s,   -0.3s; }
+.scene-flight .f2 { top: 60%; left: 30%; animation-delay: -3s,  -0.9s; animation-duration: 17s, 2.1s; }
+.scene-flight .f3 { top: 75%; left: 48%; animation-delay: -6s,  -1.4s; animation-duration: 12s, 1.9s; }
+.scene-flight .f4 { top: 55%; left: 65%; animation-delay: -2s,  -0.6s; animation-duration: 19s, 2.5s; }
+.scene-flight .f5 { top: 80%; left: 82%; animation-delay: -9s,  -1.1s; animation-duration: 15s, 2.2s; }
+.scene-flight .f6 { top: 45%; left: 20%; animation-delay: -11s, -1.8s; animation-duration: 20s, 2.4s; }
+.scene-flight .f7 { top: 50%; left: 75%; animation-delay: -5s,  -0.5s; animation-duration: 16s, 2.0s; }
+.scene-flight .f8 { top: 65%; left: 90%; animation-delay: -8s,  -1.6s; animation-duration: 18s, 2.3s; }
+@keyframes flyAround {
+  0% { transform: translate(0,0); }
+  25% { transform: translate(40px,-30px); }
+  50% { transform: translate(-20px,-55px); }
+  75% { transform: translate(-50px,-10px); }
+  100% { transform: translate(0,0); }
+}
+@keyframes flicker { 0%,100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+.scene-flight .stardust {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 15% 22%, rgba(255,255,255,0.75), transparent 60%),
+    radial-gradient(1.2px 1.2px at 42% 11%, rgba(255,255,255,0.55), transparent 60%),
+    radial-gradient(1.6px 1.6px at 78% 30%, rgba(255,255,255,0.7),  transparent 60%),
+    radial-gradient(1.2px 1.2px at 62% 45%, rgba(255,255,255,0.45), transparent 60%),
+    radial-gradient(1.4px 1.4px at 88% 15%, rgba(255,255,255,0.7),  transparent 60%);
+  animation: twinkle 4.5s ease-in-out infinite alternate;
+  opacity: 0.75;
+}
+@keyframes twinkle { from { opacity: 0.55; } to { opacity: 0.95; } }
+
+/* ---------- 提示 ---------- */
+.scene-flight .hint {
+  position: absolute; left: 22%; top: 48%;
+  color: #fff; text-shadow: 0 2px 14px rgba(27,38,71,0.35);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  pointer-events: none; z-index: 3;
+}
+.scene-flight .hint-title { font-size: 26px; font-weight: 600; letter-spacing: 2px; margin-bottom: 6px; animation: floatHint 3.2s ease-in-out infinite; }
+.scene-flight .hint-sub   { font-size: 14px; opacity: 0.9; letter-spacing: 1px; }
+.scene-flight .hint-arrow { position: absolute; left: -120px; top: 40px; width: 200px; height: 140px; opacity: 0.8; }
+@keyframes floatHint { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.scene-flight .hint.gone { opacity: 0; transform: translateY(-8px); }
+
+/* ---------- 中心目标区 ---------- */
+.scene-flight .target-zone { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 220px; height: 220px; pointer-events: none; z-index: 2; }
+.scene-flight .target-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed rgba(255,255,255,0.5); animation: ringPulse 3s ease-out infinite; }
+.scene-flight .ring-2 { inset: 25px; animation-delay: -1s; }
+.scene-flight .ring-3 { inset: 50px; animation-delay: -2s; border-style: solid; border-color: rgba(255,255,255,0.25); }
+.scene-flight .target-core { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: radial-gradient(circle, #fff, rgba(255,255,255,0.4) 60%, transparent); box-shadow: 0 0 24px rgba(255,255,255,0.7); }
+@keyframes ringPulse { 0% { transform: scale(0.85); opacity: 0.2; } 50% { transform: scale(1); opacity: 0.75; } 100% { transform: scale(1.15); opacity: 0; } }
+.scene-flight .target-zone.active .target-ring { border-color: rgba(255,214,140,0.95); }
+.scene-flight .target-zone.active .target-core { box-shadow: 0 0 36px rgba(255,214,140,1); }
+
+/* ---------- 纸飞机 ---------- */
+.scene-flight .airplane {
+  position: absolute; left: 0; top: 0;
+  width: 180px; height: 180px;
+  cursor: grab; z-index: 10;
+  will-change: transform;
+  filter: drop-shadow(0 12px 18px rgba(27,38,71,0.25));
+  transition: filter 0.3s ease;
+}
+.scene-flight .airplane.grabbing { cursor: grabbing; }
+.scene-flight .airplane.idle .airplane-svg { animation: idleFloat 3.6s ease-in-out infinite; }
+.scene-flight .airplane-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+@keyframes idleFloat { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+
+/* 小孩手臂 */
+.scene-flight .kid .arm { transform-origin: 0 0; transition: transform 0.2s ease; }
+.scene-flight .kid .arm-left  { transform: translate(-6px,0) rotate(-28deg); }
+.scene-flight .kid .arm-right { transform: translate( 6px,0) rotate( 28deg); }
+.scene-flight .airplane.flying .arm-left  { animation: waveL 0.45s ease-in-out infinite; }
+.scene-flight .airplane.flying .arm-right { animation: waveR 0.45s ease-in-out infinite; }
+@keyframes waveL { 0%,100% { transform: translate(-6px,0) rotate(-40deg); } 50% { transform: translate(-6px,0) rotate(-110deg); } }
+@keyframes waveR { 0%,100% { transform: translate( 6px,0) rotate( 40deg); } 50% { transform: translate( 6px,0) rotate( 110deg); } }
+.scene-flight .airplane.flying .scarf { animation: scarfFlap 0.5s ease-in-out infinite; transform-origin: 0 0; }
+@keyframes scarfFlap { 0%,100% { transform: skewX(0deg)   translateX(0);    } 50% { transform: skewX(-10deg) translateX(-3px); } }
+
+.scene-flight .speed-lines { opacity: 0; transition: opacity 0.3s ease; }
+.scene-flight .airplane.flying .speed-lines { opacity: 1; animation: speedFlash 0.25s linear infinite; }
+@keyframes speedFlash { 0%,100% { transform: translateX(0); opacity: 0.9; } 50% { transform: translateX(-4px); opacity: 0.5; } }
+
+.scene-flight .airplane .shadow {
+  position: absolute; left: 50%; bottom: 8%;
+  width: 70%; height: 10px;
+  background: radial-gradient(ellipse at center, rgba(27,38,71,0.35), transparent 70%);
+  transform: translateX(-50%) scaleY(0.6);
+  filter: blur(3px); opacity: 0.35; pointer-events: none;
+}
+
+/* 到达：不消失 + 金色辉光 */
+.scene-flight .airplane.arrived {
+  filter: drop-shadow(0 22px 36px rgba(255,180,120,0.55))
+          drop-shadow(0 0 24px rgba(255,220,160,0.45));
+  transition: filter 0.6s ease;
+}
+
+/* ---------- 拖尾 / 爆发粒子 ---------- */
+.scene-flight .trail { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.scene-flight .trail-dot {
+  position: absolute;
+  width: 8px; height: 8px; margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, rgba(255,255,255,0) 70%);
+  opacity: 0.9; animation: trailFade 1.1s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes trailFade { 0% { transform: scale(1); opacity: 0.85; } 100% { transform: scale(0.3); opacity: 0; } }
+
+.scene-flight .trail-dot.burst {
+  width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  background: radial-gradient(circle, #fff, rgba(255,220,160,0.7) 40%, transparent 72%);
+  animation: burstOut 1.5s cubic-bezier(0.2,0.7,0.3,1) forwards;
+}
+.scene-flight .trail-dot.burst.warm {
+  width: 8px; height: 8px; margin: -4px 0 0 -4px;
+  background: radial-gradient(circle, #fff3c0, rgba(255,170,110,0.85) 40%, transparent 72%);
+}
+@keyframes burstOut {
+  0% { transform: translate(0,0) scale(0.35); opacity: 1; }
+  60% { opacity: 0.95; }
+  100% { transform: translate(var(--dx,0px), var(--dy,0px)) scale(1.5); opacity: 0; }
+}
+
+/* ---------- 下滑提示 ---------- */
+.scene-flight .scroll-cue {
+  position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+  color: rgba(255,255,255,0.9); font-size: 12px; letter-spacing: 3px;
+  opacity: 0; transition: opacity 0.6s ease; pointer-events: none;
+  z-index: 6; text-align: center;
+}
+.scene-flight .scroll-cue.show { opacity: 1; animation: cueBob 1.8s ease-in-out infinite; }
+.scene-flight .scroll-cue-arrow {
+  width: 1px; height: 28px; margin: 10px auto 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0));
+  position: relative;
+}
+.scene-flight .scroll-cue-arrow::after {
+  content: ""; position: absolute; left: 50%; bottom: 0;
+  width: 8px; height: 8px;
+  border-right: 1px solid rgba(255,255,255,0.9);
+  border-bottom: 1px solid rgba(255,255,255,0.9);
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes cueBob { 0%,100% { transform: translate(-50%,0); } 50% { transform: translate(-50%,6px); } }
+
+/* 响应式 */
+@media (max-width: 720px) {
+  .scene-flight .hint { left: 8%; top: 42%; }
+  .scene-flight .hint-arrow { left: -80px; width: 160px; }
+  .scene-flight .sun { width: 110px; height: 110px; right: 8%; }
+  .scene-flight .airplane { width: 140px; height: 140px; }
+  .scene-flight .target-zone { width: 180px; height: 180px; }
+}
