@@ -13,26 +13,25 @@
      * @param {object} opts
      *   cardArea          - 卡牌容器（绝对定位铺满）
      *   fxCanvas          - 粒子特效 canvas
-     *   traits            - [{ word, color }]（长度 >= pairs）
-     *   pairs             - 本局对数（默认 6）
-     *   maxMoves          - 步数上限（默认 pairs * 1.6，向上取整，并保证比 pairs 多至少 4）
-     *   onMove(left)
-     *   onMatch(word)
-     *   onMatchArrive(word)
-     *   getSlotCenter(word) => { x, y }（fxCanvas 坐标系下）
-     *   onWin()  onLose()
-     */
+   *   traits            - [{ word, color }]（长度 >= pairs）
+   *   pairs             - 本局对数（默认 6）
+   *   timeLimit         - 倒计时秒数（默认 300，即 5 分钟）
+   *   onTick(remainSec)
+   *   onMatch(word)
+   *   onMatchArrive(word)
+   *   getSlotCenter(word) => { x, y }（fxCanvas 坐标系下）
+   *   onWin(remainSec)  onLose()
+   */
     start(opts) {
       const {
         cardArea, fxCanvas, traits,
-        onMove, onMatch, onMatchArrive, getSlotCenter,
+        onTick, onMatch, onMatchArrive, getSlotCenter,
         onWin, onLose,
       } = opts;
 
       const PAIRS         = Math.max(1, Math.min(opts.pairs || 6, traits.length));
       const TOTAL_CARDS   = PAIRS * 2;
-      const MAX_MOVES     = opts.maxMoves ||
-                            Math.max(Math.ceil(PAIRS * 1.6), PAIRS + 4);
+      const TIME_LIMIT    = Math.max(10, opts.timeLimit || 300); // 秒
       const MISMATCH_DELAY = 900;
       const DRAG_THRESHOLD = 5;
 
@@ -64,12 +63,14 @@
         ended: false,
         locked: false,
         firstCard: null,
-        moves: MAX_MOVES,
+        remain: TIME_LIMIT,
+        startTs: performance.now(),
         matched: 0,
         rafId: 0,
         particles: [],
         swarms: [],
         zTop: 20,
+        timerId: 0,
       };
 
       // ============ 散落布局 ============
@@ -148,7 +149,20 @@
         attachPointer(card);
       });
 
-      onMove?.(state.moves);
+      onTick?.(state.remain);
+
+      // ============ 倒计时 ============
+      state.timerId = setInterval(() => {
+        if (!state.running || state.ended) return;
+        state.remain -= 1;
+        onTick?.(state.remain);
+        if (state.remain <= 0) {
+          state.remain = 0;
+          state.ended = true;
+          setTimeout(() => onLose?.(), 300);
+        }
+      }, 1000);
+      state.cleanups.push(() => clearInterval(state.timerId));
 
       // ============ 指针（拖动 + 点击） ============
       function bringToFront(card) {
@@ -225,8 +239,6 @@
         const first  = state.firstCard;
         const second = card;
         state.firstCard = null;
-        state.moves -= 1;
-        onMove?.(state.moves);
 
         if (first.dataset.word === second.dataset.word) onPairMatched(first, second);
         else                                            onPairMismatched(first, second);
@@ -269,10 +281,7 @@
       function checkEnd() {
         if (state.matched === PAIRS) {
           state.ended = true;
-          setTimeout(() => onWin?.(), 1600);
-        } else if (state.moves <= 0 && !state.firstCard) {
-          state.ended = true;
-          setTimeout(() => onLose?.(), 600);
+          setTimeout(() => onWin?.(state.remain), 1600);
         }
       }
 
@@ -511,12 +520,13 @@
       return {
         stop() {
           state.running = false;
+          state.ended = true;
           cancelAnimationFrame(state.rafId);
           state.cleanups.forEach((fn) => fn());
           state.cleanups.length = 0;
         },
-        get MAX_MOVES() { return MAX_MOVES; },
-        get PAIRS()     { return PAIRS; },
+        get TIME_LIMIT() { return TIME_LIMIT; },
+        get PAIRS()      { return PAIRS; },
       };
     },
   };

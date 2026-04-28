@@ -1,9 +1,7 @@
 /* ========================================================
-   games/catchHearts.js — 小游戏：接爱心（无生命值版）
-   - 目标：按顺序接 20 颗（在 config.gameHearts.goal 中修改）
-   - 没有生命值；漏掉的心会消失但不扣血
-   - 每接到一颗，触发 onCatch(n)（n = 当前是第几颗，1 起计）
-     宿主章节负责：弹出图文 + 心电图 + 粉色闪屏
+   games/catchHearts.js — 小游戏：接爱心
+   · record（记录）模式：按顺序接 GOAL 颗通关，不扣生命
+   · challenge（挑战）模式：5 生命，漏一颗 -1，生命归零结束，记录分数
    ========================================================= */
 (function () {
   const LS = window.LoveStory;
@@ -11,11 +9,13 @@
 
   LS.games.catchHearts = {
     /**
-     * @param {HTMLElement} stage  游戏舞台
-     * @param {object} refs        { onCatch(n), onWin(), onScoreChange(score) }
+     * @param {HTMLElement} stage
+     * @param {object} refs   { mode, onCatch(n), onWin(), onLose(score), onScoreChange(s), onLivesChange(l) }
      */
     start(stage, refs) {
+      const mode = refs.mode || 'record';
       const GOAL_SCORE = (LS.config.assets.gameHearts && LS.config.assets.gameHearts.goal) || 20;
+      const MAX_LIVES  = 5;
 
       const canvas = document.createElement('canvas');
       canvas.className = 'game-canvas';
@@ -27,7 +27,9 @@
         cleanups: [],
         running: true,
         paused: false,
+        mode,
         score: 0,
+        lives: mode === 'challenge' ? MAX_LIVES : Infinity,
         basketX: 0,
         basketDisplayX: 0,
         hearts: [],
@@ -71,15 +73,17 @@
       addListener(state, window, 'resize', resize);
 
       function spawnHeart() {
+        // 挑战模式下落速度随分数加速更激进
+        const accel = mode === 'challenge' ? state.score * 0.08 : state.score * 0.05;
         state.hearts.push({
           x: rand(40, state.width - 40),
           y: -30,
-          vy: rand(2.2, 4.0) + state.score * 0.05,
+          vy: rand(2.2, 4.0) + accel,
           vx: rand(-0.6, 0.6),
           size: rand(17, 22),
           rot: 0,
           vr: rand(-0.04, 0.04),
-          hue: rand(340, 360), // 粉红色区间的小变化
+          hue: rand(340, 360),
         });
       }
 
@@ -104,7 +108,6 @@
         ctx.save();
         ctx.translate(x, y);
 
-        // 篮子主体
         ctx.fillStyle = 'rgba(255,255,255,0.08)';
         ctx.strokeStyle = 'rgba(255,200,220,0.9)';
         ctx.lineWidth = 2.5;
@@ -153,22 +156,21 @@
       }
 
       function step(dt) {
-        // 篮子控制
         if (state.mouseX != null) state.basketX = state.mouseX;
         if (state.keyState.left)  state.basketX -= 6 * dt * 60 / 1000;
         if (state.keyState.right) state.basketX += 6 * dt * 60 / 1000;
         state.basketX = clamp(state.basketX, 60, state.width - 60);
         state.basketDisplayX += (state.basketX - state.basketDisplayX) * 0.2;
 
-        // 生成爱心
         state.lastSpawn += dt;
-        const interval = Math.max(480, state.spawnInterval - state.score * 18);
+        const baseInt = mode === 'challenge' ? 780 : 900;
+        const minInt  = mode === 'challenge' ? 380 : 480;
+        const interval = Math.max(minInt, baseInt - state.score * (mode === 'challenge' ? 22 : 18));
         if (state.lastSpawn > interval) {
           state.lastSpawn = 0;
           spawnHeart();
         }
 
-        // 更新爱心
         for (let i = state.hearts.length - 1; i >= 0; i--) {
           const h = state.hearts[i];
           h.x += h.vx; h.y += h.vy; h.rot += h.vr;
@@ -179,11 +181,9 @@
             burstAt(h.x, h.y, '#ff8bab');
             refs.onScoreChange?.(state.score);
             state.hearts.splice(i, 1);
-
-            // ★ 通知宿主：第 N 颗被接住
             refs.onCatch?.(state.score);
 
-            if (state.score >= GOAL_SCORE) {
+            if (mode === 'record' && state.score >= GOAL_SCORE) {
               state.running = false;
               refs.onWin?.();
               return;
@@ -191,11 +191,21 @@
             continue;
           }
 
-          // 漏掉 → 无伤害，静默移除
-          if (h.y > state.height + 30) state.hearts.splice(i, 1);
+          if (h.y > state.height + 30) {
+            state.hearts.splice(i, 1);
+            if (mode === 'challenge') {
+              state.lives -= 1;
+              refs.onLivesChange?.(state.lives);
+              refs.onMiss?.();
+              if (state.lives <= 0) {
+                state.running = false;
+                refs.onLose?.(state.score);
+                return;
+              }
+            }
+          }
         }
 
-        // 粒子
         for (let i = state.particles.length - 1; i >= 0; i--) {
           const p = state.particles[i];
           p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.02;
@@ -243,10 +253,11 @@
         state.cleanups.forEach((fn) => fn());
         if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
       };
-      state.pause     = (p) => { state.paused = !!p; if (!p) lastTs = performance.now(); };
-      state.getScore  = () => state.score;
+      state.pause        = (p) => { state.paused = !!p; if (!p) lastTs = performance.now(); };
+      state.getScore     = () => state.score;
       state.getBasketPos = () => ({ x: state.basketDisplayX, y: state.height - 60 });
-      state.GOAL_SCORE = GOAL_SCORE;
+      state.GOAL_SCORE   = GOAL_SCORE;
+      state.MAX_LIVES    = MAX_LIVES;
 
       return state;
     },

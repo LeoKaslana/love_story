@@ -1,15 +1,13 @@
 /* ========================================================
    chapters/secrets.js — 章节 5：可以说的秘密
-   两档难度：
-     - easy（默认）: 12 张 / 6 对，通关后解锁"挑战完整版"
-     - hard:        30 张 / 15 对
-   宿主负责：UI / 大粉红爱心 / 右栏秘密槽 / 步数 / 动态遮罩
+   · record 记录模式：12 张 / 6 对，5 分钟内完成
+   · challenge 挑战模式：30 张 / 15 对，3 分钟内完成（分数 = 剩余秒数）
    ========================================================= */
 (function () {
   const LS = window.LoveStory;
   const { emit, addListener } = LS.utils;
+  const CHAP_ID = 'secrets';
 
-  /* 15 个优点词 —— 每个都有自己的颜色 */
   const TRAITS = [
     { word: '可爱', color: '#ff7bb0' },
     { word: '温柔', color: '#ff9cc9' },
@@ -30,11 +28,17 @@
 
   const HEART_PATH = 'M50,86 C20,64 0,44 0,24 C0,10 11,0 25,0 C34,0 43,5 50,15 C57,5 66,0 75,0 C89,0 100,10 100,24 C100,44 80,64 50,86 Z';
 
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
   LS.chapters.secrets = {
     mount(root) {
       root.innerHTML = `
         <section class="scene scene-secrets js-scene">
-          <!-- 大模糊粉红爱心背景 -->
           <div class="big-heart js-bigHeart" aria-hidden="true">
             <svg viewBox="0 0 100 90" preserveAspectRatio="xMidYMid meet">
               <defs>
@@ -48,84 +52,68 @@
             </svg>
           </div>
 
-          <!-- 卡牌散落区 -->
           <div class="card-area js-cardArea"></div>
 
-          <!-- 右侧玻璃面板：你的 "秘密" 优点（不拦截点击） -->
           <aside class="secret-list">
             <h3>你的<span>&nbsp;"秘密"&nbsp;</span>优点</h3>
             <div class="slot-list js-slotList"></div>
           </aside>
 
-          <!-- 底部浮动：剩余步数 -->
           <div class="secrets-bottom">
             <div class="moves-pill js-movesPill">
-              <span class="lbl">剩余步数</span>
+              <span class="lbl js-remainLbl">剩余时间</span>
               <span class="val js-moves">--</span>
             </div>
           </div>
 
-          <!-- 粒子特效 canvas -->
           <canvas class="secrets-fx-canvas js-fx"></canvas>
 
-          <!-- 开始遮罩 -->
           <div class="game-overlay show js-startOverlay">
             <div class="game-card">
               <h2>可以说的秘密</h2>
-              <p>你有太多好看的地方，可我很少当面夸你。<br/>
-                 这里有 <strong>6</strong> 个秘密 —— 每个都是你的优点。<br/>
-                 把同样的两张配在一起，我就告诉你一个。</p>
-              <button class="btn js-startBtn">
-                <span>开 始</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-              </button>
+              <p class="js-startDesc"></p>
+              <div class="js-startActions" style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;"></div>
             </div>
           </div>
 
-          <!-- 失败遮罩 -->
           <div class="game-overlay js-loseOverlay">
             <div class="game-card">
-              <h2>再试一次吧</h2>
-              <p>有些秘密，需要更耐心地去记。<br/>反正我有一辈子可以讲给你听。</p>
-              <div class="js-loseActions" style="display:flex; gap:12px; justify-content:center;"></div>
+              <h2>时 间 到 了</h2>
+              <p class="js-loseDesc">有些秘密，需要更耐心地去记。<br/>反正我有一辈子可以讲给你听。</p>
+              <div class="js-loseActions" style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;"></div>
             </div>
           </div>
 
-          <!-- 胜利遮罩（按钮区由 JS 根据难度动态渲染） -->
           <div class="game-overlay js-winOverlay">
             <div class="game-card">
               <h2 class="js-winTitle">✨ 都告诉你啦 ✨</h2>
               <p class="js-winDesc">这几个秘密，其实每天都写在我眼里。</p>
-              <div class="js-winActions" style="display:flex; gap:12px; justify-content:center;"></div>
+              <div class="js-winActions" style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;"></div>
             </div>
           </div>
         </section>
       `;
 
-      const state = {
-        cleanups: [],
-        game: null,
-        mode: 'easy',            // 'easy' | 'hard'
-        activeTraits: [],        // 本局用到的词语（与 slot 顺序一一对应）
-      };
+      const state = { cleanups: [], game: null, mode: 'record' };
 
-      const scene      = root.querySelector('.js-scene');
       const bigHeart   = root.querySelector('.js-bigHeart');
       const slotList   = root.querySelector('.js-slotList');
       const cardArea   = root.querySelector('.js-cardArea');
       const movesEl    = root.querySelector('.js-moves');
       const movesPill  = root.querySelector('.js-movesPill');
+      const remainLbl  = root.querySelector('.js-remainLbl');
       const fxCanvas   = root.querySelector('.js-fx');
       const startOver  = root.querySelector('.js-startOverlay');
       const loseOver   = root.querySelector('.js-loseOverlay');
       const winOver    = root.querySelector('.js-winOverlay');
+      const startDesc  = root.querySelector('.js-startDesc');
+      const startActions = root.querySelector('.js-startActions');
       const winTitle   = root.querySelector('.js-winTitle');
       const winDesc    = root.querySelector('.js-winDesc');
       const winActions = root.querySelector('.js-winActions');
+      const loseDesc   = root.querySelector('.js-loseDesc');
       const loseActions= root.querySelector('.js-loseActions');
-      const startBtn   = root.querySelector('.js-startBtn');
 
-      /** 随机抽 N 个优点（不改原数组） */
       function pickTraits(n) {
         const arr = TRAITS.slice();
         for (let i = arr.length - 1; i > 0; i--) {
@@ -135,7 +123,6 @@
         return arr.slice(0, Math.min(n, arr.length));
       }
 
-      /** 根据本局词语渲染右栏空槽 */
       function renderSlots(traits) {
         slotList.innerHTML = '';
         traits.forEach((t) => {
@@ -148,7 +135,6 @@
         });
       }
 
-      /** 点亮一个槽 */
       function fillSlot(word) {
         const el = slotList.querySelector(`.slot[data-word="${word}"]`);
         if (!el || el.classList.contains('filled')) return;
@@ -156,7 +142,6 @@
         el.querySelector('.slot-word-text').textContent = word;
       }
 
-      /** 粒子系统要的：右栏某槽在 fxCanvas 坐标系下的中心点 */
       function getSlotCenter(word) {
         const el = slotList.querySelector(`.slot[data-word="${word}"]`);
         const canvasR = fxCanvas.getBoundingClientRect();
@@ -168,59 +153,106 @@
         };
       }
 
-      /** 大爱心跳动一次 */
       function beatHeart() {
         bigHeart.classList.remove('beat');
         void bigHeart.offsetWidth;
         bigHeart.classList.add('beat');
       }
 
-      /** 步数 UI */
-      function setMoves(left) {
-        movesEl.textContent = left;
-        movesPill.classList.toggle('low', left > 0 && left <= 4);
+      function setRemain(sec) {
+        movesEl.textContent = fmtTime(sec);
+        movesPill.classList.toggle('low', sec > 0 && sec <= 30);
       }
 
-      /** 根据当前难度渲染胜利遮罩的文案和按钮 */
-      function renderWinOverlay() {
-        if (state.mode === 'easy') {
-          winTitle.textContent = '✨ 这 6 个秘密告诉你啦 ✨';
-          winDesc.innerHTML   = '不过，其实还有更多优点藏在心里。<br/>要不要挑战<strong>完整版（30 张牌）</strong>听完全部？';
-          winActions.innerHTML = `
-            <button class="btn js-nextBtn">继续旅程</button>
-            <button class="btn primary js-upgradeBtn">挑战 30 张</button>
-          `;
-          winActions.querySelector('.js-upgradeBtn').addEventListener('click', () => startGame('hard'));
-        } else {
-          winTitle.textContent = '✨ 全部告诉你啦 ✨';
-          winDesc.innerHTML    = '15 个秘密，都是我想对你说的话。<br/>谢谢你就是你。';
-          winActions.innerHTML = `
-            <button class="btn js-againBtn">再玩一次</button>
-            <button class="btn primary js-nextBtn">继续旅程</button>
-          `;
-          winActions.querySelector('.js-againBtn').addEventListener('click', () => startGame('hard'));
+      function renderStartOverlay() {
+        const hasRecord = LS.challenge.isUnlocked(CHAP_ID);
+        const best = LS.challenge.getBest(CHAP_ID, 'challenge');
+        startDesc.innerHTML = hasRecord
+          ? `你已经听过 6 个秘密啦。<br/>愿意挑战 <strong>30 张 · 3 分钟</strong> 把全部 15 个秘密听完吗？${best != null ? `<br/><span style="color:#ffd5e8">挑战最佳剩余时间：${fmtTime(best)}</span>` : ''}`
+          : `你有太多好看的地方，可我很少当面夸你。<br/>这里有 <strong>6</strong> 个秘密 —— 每个都是你的优点。<br/>把同样的两张配在一起，在 <strong>5 分钟</strong>内全部找出来吧。`;
+
+        startActions.innerHTML = '';
+        const btnRec = document.createElement('button');
+        btnRec.className = 'btn';
+        btnRec.innerHTML = `<span>${hasRecord ? '再玩记录模式（12 张）' : '开 始'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`;
+        btnRec.addEventListener('click', () => startGame('record'));
+        startActions.appendChild(btnRec);
+        if (hasRecord) {
+          const btnCh = document.createElement('button');
+          btnCh.className = 'btn primary';
+          btnCh.innerHTML = '🏆 挑战 · 30 张 · 3 分钟';
+          btnCh.addEventListener('click', () => startGame('challenge'));
+          startActions.appendChild(btnCh);
         }
-        winActions.querySelector('.js-nextBtn').addEventListener('click',
-          () => emit('chapter:complete', { id: 'secrets' }));
       }
 
-      /** 失败遮罩按钮 */
+      function renderWinOverlay(remainSec) {
+        winActions.innerHTML = '';
+        if (state.mode === 'challenge') {
+          const isNew = LS.challenge.setBest(CHAP_ID, 'challenge', remainSec);
+          const best = LS.challenge.getBest(CHAP_ID, 'challenge');
+          winTitle.textContent = isNew ? '🏆 新纪录！' : '✨ 全部告诉你啦 ✨';
+          winDesc.innerHTML = `15 个秘密，在 <strong>${fmtTime(state.game.TIME_LIMIT - remainSec)}</strong> 内全部记住。<br/>剩余时间 <strong>${fmtTime(remainSec)}</strong> 作为这次的分数。<br/>历史最佳剩余：${fmtTime(best)}`;
+          const again = document.createElement('button');
+          again.className = 'btn primary'; again.textContent = '再 挑 战';
+          again.addEventListener('click', () => startGame('challenge'));
+          winActions.appendChild(again);
+          const back = document.createElement('button');
+          back.className = 'btn'; back.textContent = '返 回';
+          back.addEventListener('click', () => { winOver.classList.remove('show'); renderStartOverlay(); startOver.classList.add('show'); });
+          winActions.appendChild(back);
+          const next = document.createElement('button');
+          next.className = 'btn'; next.textContent = '继续旅程';
+          next.addEventListener('click', () => emit('chapter:complete', { id: CHAP_ID }));
+          winActions.appendChild(next);
+        } else {
+          winTitle.textContent = '✨ 这 6 个秘密告诉你啦 ✨';
+          winDesc.innerHTML = `用时 <strong>${fmtTime(state.game.TIME_LIMIT - remainSec)}</strong>。<br/>还有更多优点藏在心里 —— 要不要去<strong>挑战 30 张 · 3 分钟</strong>？`;
+          const btnCh = document.createElement('button');
+          btnCh.className = 'btn primary';
+          btnCh.innerHTML = '🏆 挑战 30 张';
+          btnCh.addEventListener('click', () => startGame('challenge'));
+          winActions.appendChild(btnCh);
+          const btnNext = document.createElement('button');
+          btnNext.className = 'btn'; btnNext.textContent = '继续旅程';
+          btnNext.addEventListener('click', () => emit('chapter:complete', { id: CHAP_ID }));
+          winActions.appendChild(btnNext);
+        }
+      }
+
       function renderLoseOverlay() {
-        loseActions.innerHTML = `<button class="btn js-retryBtn">重新开始</button>`;
-        loseActions.querySelector('.js-retryBtn').addEventListener('click', () => startGame(state.mode));
+        loseActions.innerHTML = '';
+        if (state.mode === 'challenge') {
+          loseDesc.innerHTML = '三分钟确实紧迫。<br/>要不要再来一次？或先回去休整。';
+          const retry = document.createElement('button');
+          retry.className = 'btn primary'; retry.textContent = '再 挑 战';
+          retry.addEventListener('click', () => startGame('challenge'));
+          loseActions.appendChild(retry);
+          const back = document.createElement('button');
+          back.className = 'btn'; back.textContent = '返 回';
+          back.addEventListener('click', () => { loseOver.classList.remove('show'); renderStartOverlay(); startOver.classList.add('show'); });
+          loseActions.appendChild(back);
+        } else {
+          loseDesc.innerHTML = '有些秘密，需要更耐心地去记。<br/>反正我有一辈子可以讲给你听。';
+          const retry = document.createElement('button');
+          retry.className = 'btn'; retry.textContent = '重新开始';
+          retry.addEventListener('click', () => startGame('record'));
+          loseActions.appendChild(retry);
+        }
       }
 
-      /** 启动一局（mode: 'easy' | 'hard'） */
       function startGame(mode) {
-        state.mode = mode || 'easy';
-        const pairs = state.mode === 'hard' ? 15 : 6;
+        state.mode = mode;
+        const pairs     = mode === 'challenge' ? 15  : 6;
+        const timeLimit = mode === 'challenge' ? 180 : 300;
 
         startOver.classList.remove('show');
         loseOver.classList.remove('show');
         winOver.classList.remove('show');
 
+        remainLbl.textContent = '剩余时间';
+
         const chosen = pickTraits(pairs);
-        state.activeTraits = chosen;
         renderSlots(chosen);
 
         if (state.game) state.game.stop();
@@ -230,12 +262,14 @@
           fxCanvas,
           traits: chosen,
           pairs,
-          onMove:        (left) => setMoves(left),
+          timeLimit,
+          onTick:        (s) => setRemain(s),
           onMatch:       (word) => { beatHeart(); },
           onMatchArrive: (word) => { fillSlot(word); },
           getSlotCenter,
-          onWin:  () => {
-            renderWinOverlay();
+          onWin:  (remainSec) => {
+            LS.challenge.markDone(CHAP_ID);
+            renderWinOverlay(remainSec);
             setTimeout(() => winOver.classList.add('show'), 300);
           },
           onLose: () => {
@@ -245,7 +279,7 @@
         });
       }
 
-      addListener(state, startBtn, 'click', () => startGame('easy'));
+      renderStartOverlay();
 
       return state;
     },

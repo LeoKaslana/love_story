@@ -81,7 +81,8 @@
       { id: 'game',    title: '拾 光', subtitle: '接住每一份心动',       required: true  },
       { id: 'flappy',  title: '同 行', subtitle: '让一颗心不再孤单',     required: true  },
       { id: 'secrets', title: '秘 密', subtitle: '那些不曾说出口的优点', required: true  },
-      { id: 'finale',  title: '未 来', subtitle: '继续走下去吧',         required: false },
+      { id: 'merge',   title: '未 来', subtitle: '一点一点，拼出我们',   required: true  },
+      { id: 'finale',  title: '余 生', subtitle: '继续走下去吧',         required: false },
     ],
   };
 

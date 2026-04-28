@@ -14,6 +14,7 @@
      * @param {object} refs { onCatch(n), onScoreChange(s), onWin(), onLose(s) }
      */
     start(stage, refs) {
+      const mode = refs.mode || 'record';
       const GOAL          = 10;
       const GRAVITY       = 0.55;
       const FLAP_VY       = -9.2;
@@ -127,7 +128,7 @@
           addBurst(cx, cy, 'rgba(255, 120, 160, 0.9)');
           refs.onScoreChange?.(state.score);
           refs.onCatch?.(state.score);
-          if (state.score >= GOAL) {
+          if (mode === 'record' && state.score >= GOAL) {
             state.running = false;
             setTimeout(() => refs.onWin?.(), 400);
           }
