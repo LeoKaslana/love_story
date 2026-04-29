@@ -38,12 +38,16 @@
   // 播放过渡遮罩
   function withTransition(fn) {
     const t = document.getElementById('transition');
+    if (!t) return;
     t.classList.add('show');
     setTimeout(() => {
-      fn();
-      requestAnimationFrame(() => {
-        t.classList.remove('show');
-      });
+      try {
+        fn();
+      } finally {
+        requestAnimationFrame(() => {
+          t.classList.remove('show');
+        });
+      }
     }, 420);
   }
 

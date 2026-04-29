@@ -62,6 +62,25 @@
             </div>
           </div>
 
+          <div class="game-overlay game-story-overlay js-storyOverlay" aria-hidden="true">
+            <button type="button" class="story-tap-layer js-storyTapLayer" tabindex="-1" aria-label="点击继续"></button>
+            <div class="story-intro-block js-storyIntro">
+              <p class="story-line-wrap"><span class="story-line js-storyLine"></span></p>
+              <p class="story-tap-hint js-storyTapHint">点击任意处 · 继续</p>
+            </div>
+            <div class="story-stats-panel js-storyStats" hidden>
+              <div class="story-stats-inner glass-card-stats">
+                <h3 class="story-stats-title js-storyStatsTitle"></h3>
+                <p class="story-stats-hint js-storyStatsHint" aria-hidden="true"></p>
+                <div class="story-stats-cards js-storyStatsCards"></div>
+                <div class="story-tally-wrap js-storyTallyWrap" hidden>
+                  <div class="story-tally-grid js-storyTallyGrid"></div>
+                </div>
+                <div class="story-stats-actions js-storyStatsActions"></div>
+              </div>
+            </div>
+          </div>
+
           <div class="game-overlay js-endOverlay">
             <div class="game-card">
               <h2 class="js-endTitle">✨ 全部拾起了 ✨</h2>
@@ -72,7 +91,17 @@
         </section>
       `;
 
-      const state = { cleanups: [], game: null, popupTimer: 0, mode: 'record' };
+      const state = {
+        cleanups: [],
+        game: null,
+        popupTimer: 0,
+        mode: 'record',
+        pickupLineIdx: -1,
+        pickupTapOff: null,
+        pickupPhase: 'idle',
+        pickupStatIdx: 0,
+        pickupTallyShown: false,
+      };
 
       const stage       = root.querySelector('.js-stage');
       const scoreEl     = root.querySelector('.js-score');
@@ -95,6 +124,19 @@
       const endTitle    = root.querySelector('.js-endTitle');
       const endDesc     = root.querySelector('.js-endDesc');
       const startDesc   = root.querySelector('.js-startDesc');
+
+      const storyOver     = root.querySelector('.js-storyOverlay');
+      const storyTapLayer = root.querySelector('.js-storyTapLayer');
+      const storyIntro    = root.querySelector('.js-storyIntro');
+      const storyLineEl   = root.querySelector('.js-storyLine');
+      const storyTapHint  = root.querySelector('.js-storyTapHint');
+      const storyStats    = root.querySelector('.js-storyStats');
+      const storyStatsTitle = root.querySelector('.js-storyStatsTitle');
+      const storyStatsCards = root.querySelector('.js-storyStatsCards');
+      const storyTallyWrap = root.querySelector('.js-storyTallyWrap');
+      const storyTallyGrid = root.querySelector('.js-storyTallyGrid');
+      const storyStatsActions = root.querySelector('.js-storyStatsActions');
+      const storyStatsHint = root.querySelector('.js-storyStatsHint');
 
       function pulseEcg() { ecgWrap.classList.remove('pulse'); void ecgWrap.offsetWidth; ecgWrap.classList.add('pulse'); }
       function flashScreen() { flashEl.classList.remove('flash'); void flashEl.offsetWidth; flashEl.classList.add('flash'); }
@@ -154,6 +196,248 @@
 
       function renderLives(l) {
         livesEmoji.textContent = '❤'.repeat(Math.max(0, l)) + '♡'.repeat(Math.max(0, 5 - l));
+      }
+
+      /** 格式化整数（中文千分位） */
+      function fmtInt(v) {
+        if (v == null || Number.isNaN(v)) return '—';
+        return Number(v).toLocaleString('zh-CN');
+      }
+
+      /** 拾光叙事：重置并关闭 DOM 状态（再开一局时调用） */
+      function resetPickupStoryDom() {
+        if (state.pickupTapOff) {
+          state.pickupTapOff();
+          state.pickupTapOff = null;
+        }
+        state.pickupPhase = 'idle';
+        storyOver.classList.remove('show');
+        storyOver.setAttribute('aria-hidden', 'true');
+        storyTapLayer.hidden = false;
+        storyTapLayer.tabIndex = 0;
+        storyIntro.style.display = '';
+        storyStats.hidden = true;
+        storyStatsCards.innerHTML = '';
+        storyTallyGrid.innerHTML = '';
+        if (storyTallyWrap) storyTallyWrap.hidden = true;
+        storyStatsActions.innerHTML = '';
+        if (storyStatsHint) {
+          storyStatsHint.textContent = '';
+          storyStatsHint.setAttribute('aria-hidden', 'true');
+        }
+        storyTapLayer.style.zIndex = '';
+        storyLineEl.textContent = '';
+        storyLineEl.classList.remove('story-line-enter');
+        sceneEl.classList.remove('game-story-active');
+      }
+
+      function showPickupIntroLine(idx, lines) {
+        storyLineEl.classList.remove('story-line-enter');
+        void storyLineEl.offsetWidth;
+        storyLineEl.textContent = lines[idx] || '';
+        storyLineEl.classList.add('story-line-enter');
+        storyTapHint.textContent =
+          idx < lines.length - 1 ? '点击任意处 · 下一句' : '点击任意处 · 查看我们的记录';
+      }
+
+      function escapeHtml(str) {
+        if (!str && str !== 0) return '';
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /** 单次点击出一条成就：主体先出现，吐槽延迟后以夸张动画单独入场 */
+      function appendOnePickupStatCard(row) {
+        const val =
+          row.valueDecimal != null ? fmtDec(row.valueDecimal) : fmtInt(row.value);
+        const card = document.createElement('article');
+        card.className = 'story-stat-card story-stat-card-step';
+        const hasNote = row.note && String(row.note).trim();
+        card.innerHTML = `
+          <div class="ssc-main">
+            <div class="ssc-head">${escapeHtml(row.title)}</div>
+            <div class="ssc-mid">
+              <span class="ssc-val">${escapeHtml(val)}</span><span class="ssc-unit">${escapeHtml(row.unit || '')}</span>
+            </div>
+          </div>
+          ${hasNote ? `<div class="ssc-note-shell"><p class="ssc-note ssc-note-idle">${escapeHtml(row.note)}</p></div>` : ''}
+        `;
+        storyStatsCards.appendChild(card);
+        const mainEl = card.querySelector('.ssc-main');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => mainEl?.classList.add('ssc-main-show'));
+        });
+        if (!hasNote) return;
+        const noteEl = card.querySelector('.ssc-note');
+        setTimeout(() => {
+          if (!noteEl) return;
+          noteEl.classList.remove('ssc-note-idle');
+          void noteEl.offsetWidth;
+          noteEl.classList.add('ssc-note-burst');
+        }, 380);
+      }
+
+      function updatePickupStatsHint(ps) {
+        if (!storyStatsHint) return;
+        const items = ps.items || [];
+        const n = items.length;
+        let t = '';
+        if (state.pickupStatIdx === 0 && n > 0) t = '点击屏幕 · 揭晓第一条记录';
+        else if (state.pickupStatIdx > 0 && state.pickupStatIdx < n) t = '点击继续 · 下一条记录';
+        else if (state.pickupStatIdx >= n && !state.pickupTallyShown) t = '点击继续 · 查看总计';
+        else if (state.pickupTallyShown) t = '';
+        storyStatsHint.textContent = t;
+        storyStatsHint.setAttribute('aria-hidden', t ? 'false' : 'true');
+      }
+
+      function fmtDec(v) {
+        return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      }
+
+      function buildPickupTally(ps) {
+        const names = LS.config.names || {};
+        storyTallyGrid.innerHTML = `
+          <div class="story-tally-row">
+            <div class="st-col">
+              <span class="st-lbl">${escapeHtml(names.self || '我')}发</span>
+              <span class="st-num">${fmtInt(ps.tallySelf)}</span><span class="ssc-unit">条</span>
+            </div>
+            <div class="st-col">
+              <span class="st-lbl">${escapeHtml(names.partner || '你')}发</span>
+              <span class="st-num">${fmtInt(ps.tallyPartner)}</span><span class="ssc-unit">条</span>
+            </div>
+          </div>
+          <p class="story-tally-note story-tally-note-idle">${escapeHtml(ps.tallyNote || '')}</p>
+        `;
+      }
+
+      function wirePickupEndingActions() {
+        storyStatsActions.innerHTML = '';
+        const btnCh = document.createElement('button');
+        btnCh.type = 'button';
+        btnCh.className = 'btn primary';
+        btnCh.innerHTML = '🏆 挑战模式';
+        btnCh.addEventListener('click', () => {
+          resetPickupStoryDom();
+          startGame('challenge');
+        });
+        const btnNext = document.createElement('button');
+        btnNext.type = 'button';
+        btnNext.className = 'btn';
+        btnNext.textContent = '继续旅程';
+        btnNext.addEventListener('click', () => emit('chapter:complete', { id: CHAP_ID }));
+        storyStatsActions.appendChild(btnCh);
+        storyStatsActions.appendChild(btnNext);
+      }
+
+      function revealPickupStats(ps) {
+        if (state.pickupTapOff) {
+          state.pickupTapOff();
+          state.pickupTapOff = null;
+        }
+        const items = ps.items || [];
+        state.pickupPhase = 'stats-items';
+        state.pickupStatIdx = 0;
+        state.pickupTallyShown = false;
+
+        storyIntro.style.display = 'none';
+        storyStats.hidden = false;
+        storyStatsTitle.textContent = ps.statsTitle || '我们的记录';
+        storyStatsCards.innerHTML = '';
+        storyTallyGrid.innerHTML = '';
+        storyStatsActions.innerHTML = '';
+        if (storyTallyWrap) storyTallyWrap.hidden = true;
+
+        storyTapLayer.hidden = false;
+        storyTapLayer.tabIndex = 0;
+        storyTapLayer.style.zIndex = '8';
+
+        updatePickupStatsHint(ps);
+
+        const finishStatsToTally = () => {
+          state.pickupTallyShown = true;
+          state.pickupPhase = 'stats-done';
+          buildPickupTally(ps);
+          if (storyTallyWrap) storyTallyWrap.hidden = false;
+          wirePickupEndingActions();
+          updatePickupStatsHint(ps);
+
+          storyTapLayer.hidden = true;
+          storyTapLayer.tabIndex = -1;
+          storyTapLayer.style.zIndex = '';
+
+          requestAnimationFrame(() => {
+            const row = storyTallyGrid.querySelector('.story-tally-row');
+            const noteEl = storyTallyGrid.querySelector('.story-tally-note');
+            if (row) row.classList.add('story-tally-in');
+            if (noteEl) {
+              void noteEl.offsetWidth;
+              noteEl.classList.remove('story-tally-note-idle');
+              noteEl.classList.add('story-tally-note-pop');
+            }
+          });
+
+          if (state.pickupTapOff) {
+            state.pickupTapOff();
+            state.pickupTapOff = null;
+          }
+        };
+
+        /* 配置里未写分项时：不点按，直接总计 + 按钮 */
+        if (!items.length) {
+          finishStatsToTally();
+          return;
+        }
+
+        const onStatsTap = () => {
+          if (state.pickupPhase !== 'stats-items') return;
+
+          if (state.pickupStatIdx < items.length) {
+            appendOnePickupStatCard(items[state.pickupStatIdx]);
+            state.pickupStatIdx += 1;
+            updatePickupStatsHint(ps);
+            return;
+          }
+
+          if (!state.pickupTallyShown) {
+            finishStatsToTally();
+          }
+        };
+
+        storyTapLayer.addEventListener('click', onStatsTap);
+        state.pickupTapOff = () => {
+          storyTapLayer.removeEventListener('click', onStatsTap);
+          storyTapLayer.style.zIndex = '';
+        };
+      }
+
+      function beginPickupStory(ps) {
+        const lines = ps.introLines || [];
+        resetPickupStoryDom();
+        if (!lines.length) {
+          renderEndOverlay('record-win');
+          endOver.classList.add('show');
+          return;
+        }
+        state.pickupPhase = 'intro';
+        state.pickupLineIdx = 0;
+        sceneEl.classList.add('game-story-active');
+        storyOver.classList.add('show');
+        storyOver.setAttribute('aria-hidden', 'false');
+        showPickupIntroLine(0, lines);
+
+        const onTap = () => {
+          if (state.pickupPhase !== 'intro') return;
+          state.pickupLineIdx += 1;
+          if (state.pickupLineIdx >= lines.length) {
+            revealPickupStats(ps);
+            return;
+          }
+          showPickupIntroLine(state.pickupLineIdx, lines);
+        };
+        storyTapLayer.addEventListener('click', onTap);
+        state.pickupTapOff = () => storyTapLayer.removeEventListener('click', onTap);
       }
 
       function renderStartActions() {
@@ -218,6 +502,7 @@
 
       function startGame(mode) {
         state.mode = mode;
+        resetPickupStoryDom();
         startOver.classList.remove('show');
         endOver.classList.remove('show');
         scoreEl.textContent = '0';
@@ -242,7 +527,15 @@
           onWin: () => {
             LS.challenge.markDone(CHAP_ID);
             const d = (LS.config.assets.gameHearts?.popupDuration || 1800) + 700;
-            setTimeout(() => { renderEndOverlay('record-win'); endOver.classList.add('show'); }, d);
+            const ps = LS.config.assets?.gameHearts?.pickupStory;
+            setTimeout(() => {
+              if (ps && Array.isArray(ps.introLines) && ps.introLines.length) {
+                beginPickupStory(ps);
+              } else {
+                renderEndOverlay('record-win');
+                endOver.classList.add('show');
+              }
+            }, d);
           },
           onLose: (score) => {
             setTimeout(() => { renderEndOverlay('challenge-end', score); endOver.classList.add('show'); }, 600);
@@ -258,6 +551,10 @@
 
     unmount(state) {
       clearTimeout(state.popupTimer);
+      if (state.pickupTapOff) {
+        state.pickupTapOff();
+        state.pickupTapOff = null;
+      }
       if (state.game) state.game.stop();
       state.cleanups.forEach((fn) => fn());
     },

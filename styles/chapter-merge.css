@@ -1,0 +1,679 @@
+/* ==========================================================
+   chapter-merge.css — 章节 6：未来，我们一起！
+   v2：物品从 board 脱离到 scene 层（避开 overflow/z-index 遮挡）
+       任务栏改成"按分值分组，带数量进度条"
+       新增「未来祭坛」与物品 tooltip
+   ========================================================== */
+
+.scene-merge {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(ellipse at 28% 18%, #4a2a6c 0%, transparent 55%),
+    radial-gradient(ellipse at 72% 82%, #6a2860 0%, transparent 60%),
+    linear-gradient(180deg, #180f2e 0%, #2a1540 60%, #3a1a45 100%);
+  font-family: inherit;
+}
+
+.scene-merge::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 22%, rgba(255,255,255,0.70), transparent 60%),
+    radial-gradient(1.2px 1.2px at 32% 64%, rgba(255,255,255,0.55), transparent 60%),
+    radial-gradient(1.3px 1.3px at 54% 28%, rgba(255,255,255,0.6),  transparent 60%),
+    radial-gradient(1.3px 1.3px at 78% 18%, rgba(255,255,255,0.6),  transparent 60%),
+    radial-gradient(1.1px 1.1px at 88% 74%, rgba(255,255,255,0.5),  transparent 60%);
+  opacity: 0.55;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ==========================================================
+   顶部 HUD：分数 / 爱心 / 合成计数 / 轮次
+   ========================================================== */
+.merge-hud {
+  position: absolute;
+  top: 72px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  z-index: 10;
+  pointer-events: none;
+}
+.merge-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(30,16,44,0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 12.5px;
+  letter-spacing: 2.5px;
+  transition: transform 0.35s cubic-bezier(0.2,0.9,0.3,1.4);
+}
+.merge-chip .lbl { color: rgba(255,255,255,0.62); }
+.merge-chip .val {
+  font-weight: 700;
+  font-size: 19px;
+  min-width: 26px;
+  text-align: center;
+}
+.merge-chip.round .val  { color: #ffd5e8; text-shadow: 0 0 10px rgba(255,200,220,0.55); }
+.merge-chip.score .val  { color: #ffe082; text-shadow: 0 0 12px rgba(255,200,110,0.55); }
+.merge-chip.heart .val  { color: #ff7aa8; text-shadow: 0 0 12px rgba(255,120,170,0.55); }
+.merge-chip.merges .val { color: #c4a3ff; text-shadow: 0 0 12px rgba(190,160,255,0.5); }
+.merge-chip.score.bump { animation: chipBump 0.55s cubic-bezier(0.2,0.9,0.3,1.5); }
+@keyframes chipBump {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 rgba(255,224,130,0); }
+  30%  { transform: scale(1.2);  box-shadow: 0 0 28px rgba(255,224,130,0.75); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 rgba(255,224,130,0); }
+}
+.merge-chip.heart.bump { animation: heartChipBump 0.6s cubic-bezier(0.2,0.9,0.3,1.5); }
+@keyframes heartChipBump {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 rgba(255,120,170,0); }
+  30%  { transform: scale(1.22); box-shadow: 0 0 28px rgba(255,120,170,0.85); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 rgba(255,120,170,0); }
+}
+
+/* ==========================================================
+   合成板（视觉背景；物品不再挂在这里）
+   ========================================================== */
+.merge-board {
+  position: absolute;
+  left: 20px;
+  right: 284px;
+  top: 138px;
+  bottom: 108px;
+  z-index: 1;
+  border-radius: 20px;
+  background: rgba(10,5,20,0.35);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: inset 0 0 50px rgba(0,0,0,0.45);
+  overflow: hidden;
+  pointer-events: none; /* 不拦指针；物品 / 祭坛自己处理 */
+}
+.merge-board::before {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,180,220,0.06) 0%, transparent 70%);
+}
+
+/* ==========================================================
+   合成物品（直接挂在 scene 下，scene 坐标系）
+   ========================================================== */
+.merge-item {
+  position: absolute;
+  left: var(--mx, 50%);
+  top:  var(--my, 50%);
+  width: 72px;
+  height: 72px;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  z-index: 6;
+  touch-action: none;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));
+}
+.merge-item.dragging {
+  transition: none;
+  cursor: grabbing;
+  z-index: 40;  /* 拖动时高于任务栏 (z=4) / 祭坛 (z=5) */
+  filter: drop-shadow(0 14px 22px rgba(0,0,0,0.55));
+}
+.merge-item.over-target {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.merge-item.spawn { animation: mergeItemSpawn 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+@keyframes mergeItemSpawn {
+  0%   { transform: translate(-50%, -50%) scale(0)   rotate(-220deg); opacity: 0; }
+  55%  { transform: translate(-50%, -50%) scale(1.2) rotate(0);       opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1)   rotate(0);       opacity: 1; }
+}
+.merge-item.vanish { animation: mergeItemVanish 0.42s ease-in forwards; pointer-events: none; }
+@keyframes mergeItemVanish {
+  to { transform: translate(-50%, -50%) scale(0.25); opacity: 0; filter: brightness(2.4); }
+}
+
+.merge-item .disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 28%,
+    var(--c-light, #fff5d7) 0%,
+    var(--c,       #d3b37a) 55%,
+    var(--c-dark,  #7a5a2c) 100%
+  );
+  box-shadow:
+    inset 0 -6px 14px rgba(0,0,0,0.35),
+    inset 0 4px 10px rgba(255,255,255,0.35),
+    0 0 0 2px rgba(255,255,255,0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  line-height: 1;
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif;
+}
+
+.merge-item[data-tier="2"] .disc { filter: saturate(0.35) brightness(0.92); }
+
+.merge-item .tier-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.92);
+  color: #3a2a4a;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+/* Tier2 专属：注入爱心按钮 */
+.merge-item .heart-btn {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff7aa8, #ff3d72);
+  color: #fff;
+  font-size: 13px;
+  border: 2px solid rgba(255,255,255,0.65);
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(255,70,125,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  padding: 0;
+  animation: heartBtnPulse 1.4s ease-in-out infinite;
+  touch-action: none;
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif;
+}
+.merge-item .heart-btn:disabled {
+  background: linear-gradient(135deg, #9a9a9a, #6b6b6b);
+  box-shadow: none;
+  cursor: not-allowed;
+  animation: none;
+  opacity: 0.65;
+}
+@keyframes heartBtnPulse {
+  0%,100% { transform: translateX(-50%) scale(1);    box-shadow: 0 4px 10px rgba(255,80,130,0.5); }
+  50%     { transform: translateX(-50%) scale(1.18); box-shadow: 0 6px 18px rgba(255,80,130,0.9); }
+}
+
+.merge-pulse-text {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ff7aa8;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-shadow: 0 0 8px rgba(255,120,170,0.7);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: pulseTextAnim 1.25s ease forwards;
+}
+@keyframes pulseTextAnim {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  25%  { opacity: 1; transform: translateX(-50%) translateY(-6px); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-26px); }
+}
+
+/* ==========================================================
+   Tooltip（物品悬浮简介）
+   ========================================================== */
+.merge-tooltip {
+  position: absolute;
+  max-width: 220px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(20, 10, 36, 0.94);
+  border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 1.3px;
+  line-height: 1.55;
+  pointer-events: none;
+  z-index: 70;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.18s, transform 0.18s;
+  white-space: normal;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.merge-tooltip.show { opacity: 1; transform: translateY(0); }
+.merge-tooltip .ttl {
+  display: block;
+  color: #ffd5e8;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 3px;
+}
+.merge-tooltip .desc { color: rgba(255,255,255,0.82); }
+
+/* ==========================================================
+   合成进度条
+   ========================================================== */
+.merge-progress {
+  position: absolute;
+  left: var(--px, 0);
+  top:  var(--py, 0);
+  transform: translate(-50%, -50%);
+  z-index: 41;
+  pointer-events: none;
+  width: 96px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  box-shadow: 0 0 16px rgba(255,170,220,0.55);
+  overflow: hidden;
+}
+.merge-progress .fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ff7aa8, #ffd5e8 60%, #fff 100%);
+  box-shadow: 0 0 10px #ff7aa8;
+}
+
+/* ==========================================================
+   未来祭坛（大按钮，固定在板内右上角）
+   ========================================================== */
+.future-altar {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  z-index: 5;
+  cursor: not-allowed;
+  opacity: 0.45;
+  transition: opacity 0.4s, transform 0.3s, box-shadow 0.3s;
+  pointer-events: auto;
+}
+.future-altar.ready { opacity: 1; cursor: pointer; animation: altarReady 1.8s ease-in-out infinite; }
+.future-altar .ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 28%, #ffc0e8 0%, #ff6bd6 50%, #7a1b5a 100%);
+  box-shadow:
+    inset 0 -8px 18px rgba(0,0,0,0.35),
+    inset 0 6px 14px rgba(255,255,255,0.35),
+    0 0 0 3px rgba(255,255,255,0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44px;
+  line-height: 1;
+  filter: grayscale(0.6);
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif;
+}
+.future-altar.ready .ring {
+  filter: grayscale(0);
+  box-shadow:
+    inset 0 -8px 18px rgba(0,0,0,0.35),
+    inset 0 6px 14px rgba(255,255,255,0.45),
+    0 0 0 3px rgba(255,255,255,0.5),
+    0 0 36px rgba(255,107,214,0.8);
+}
+.future-altar .need {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 16px;
+  letter-spacing: 2px;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.7));
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif;
+}
+.future-altar .need .dim { opacity: 0.35; filter: grayscale(1); }
+.future-altar .hint {
+  position: absolute;
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.7);
+}
+.future-altar.ready .hint { color: #ffd5e8; text-shadow: 0 0 8px rgba(255,200,220,0.7); }
+@keyframes altarReady {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}
+
+/* ==========================================================
+   右侧任务栏（按分值分组）
+   ========================================================== */
+.merge-tasks {
+  position: absolute;
+  top: 138px;
+  right: 20px;
+  bottom: 108px;
+  width: 248px;
+  z-index: 4;
+  padding: 14px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: linear-gradient(170deg, rgba(40,20,60,0.55), rgba(20,10,30,0.45));
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.merge-tasks .t-head {
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: rgba(255,255,255,0.88);
+  font-weight: 600;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(255,255,255,0.15);
+}
+.merge-tasks .t-head .r-num {
+  color: #ffd5e8;
+  font-weight: 800;
+  font-size: 16px;
+  margin-right: 4px;
+}
+.merge-tasks .t-sub {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.55);
+  text-align: center;
+  margin-top: -2px;
+}
+
+.task-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+.task-list::-webkit-scrollbar { width: 4px; }
+.task-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+.task-slot {
+  position: relative;
+  padding: 10px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.035);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  transition: border-color 0.25s, background 0.25s, transform 0.2s, box-shadow 0.25s, opacity 0.3s;
+}
+.task-slot.drop-target {
+  border-style: solid;
+  border-color: var(--c, #ffd35a);
+  background: color-mix(in srgb, var(--c, #ffd35a) 18%, transparent);
+  transform: scale(1.04);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--c, #ffd35a) 50%, transparent);
+}
+.task-slot.done {
+  opacity: 0.55;
+  border-style: solid;
+  border-color: #6adfae;
+  background: rgba(106, 223, 174, 0.08);
+}
+.task-slot .slot-mix {
+  font-size: 17px;
+  letter-spacing: 1px;
+  font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c, #ff9cc9) 45%, transparent));
+}
+.task-slot .slot-info {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.task-slot .slot-name {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  color: rgba(255,255,255,0.8);
+}
+.task-slot .slot-name .pt {
+  color: var(--c, #ff9cc9);
+  font-weight: 700;
+  margin-left: 4px;
+}
+.task-slot .slot-count {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(255,255,255,0.7);
+}
+.task-slot .slot-count .cur {
+  color: var(--c, #ffd35a);
+  font-weight: 800;
+  font-size: 15px;
+}
+.task-slot .slot-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.1);
+  overflow: hidden;
+}
+.task-slot .slot-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--c, #ffd35a), #fff);
+  transition: width 0.5s cubic-bezier(0.2,0.9,0.3,1);
+  box-shadow: 0 0 10px var(--c, #ffd35a);
+}
+.task-slot.done .slot-bar i { background: linear-gradient(90deg, #6adfae, #fff); box-shadow: 0 0 10px #6adfae; }
+
+/* ==========================================================
+   底部：时间碎片
+   ========================================================== */
+.merge-bottom {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 9;
+  pointer-events: none;
+}
+.time-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(255,211,90,0.35);
+  background: rgba(40,20,60,0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255,255,255,0.55);
+  font-size: 13px;
+  letter-spacing: 3px;
+  cursor: not-allowed;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+.time-btn .hint { font-size: 11px; color: rgba(255,255,255,0.4); letter-spacing: 1.5px; }
+.time-btn.ready {
+  cursor: pointer;
+  border-color: #ffd35a;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255,200,100,0.4), rgba(255,140,180,0.4));
+  box-shadow: 0 0 30px rgba(255,211,90,0.45), 0 8px 24px rgba(0,0,0,0.3);
+  animation: timeReady 1.6s ease-in-out infinite;
+}
+.time-btn.ready .hint { color: rgba(255,255,255,0.85); }
+@keyframes timeReady {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 30px rgba(255,211,90,0.45), 0 8px 24px rgba(0,0,0,0.3); }
+  50%      { transform: scale(1.06); box-shadow: 0 0 48px rgba(255,211,90,0.8),  0 10px 28px rgba(0,0,0,0.35); }
+}
+.time-btn .val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: #ffd35a;
+  color: #3a2510;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+/* ==========================================================
+   配方提示
+   ========================================================== */
+.recipe-toggle {
+  position: absolute;
+  bottom: 26px;
+  right: 26px;
+  z-index: 9;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(30,16,44,0.6);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 18px;
+  font-weight: 700;
+  font-family: inherit;
+  transition: transform 0.25s;
+}
+.recipe-toggle:hover { transform: scale(1.1); }
+
+.recipe-panel {
+  position: absolute;
+  bottom: 76px;
+  right: 26px;
+  z-index: 9;
+  width: 296px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(20,10,36,0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.85);
+  font-size: 12px;
+  letter-spacing: 1px;
+  line-height: 1.85;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.recipe-panel.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.recipe-panel h4 { margin: 0 0 8px; color: #ffd5e8; letter-spacing: 3px; font-size: 13px; font-weight: 600; }
+.recipe-panel .line { display: flex; gap: 4px; align-items: center; padding: 2px 0; flex-wrap: wrap; }
+.recipe-panel .em { font-size: 16px; font-family: 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji', sans-serif; }
+.recipe-panel .plus { color: #ff9cc9; font-weight: 700; }
+.recipe-panel .arr  { color: rgba(255,255,255,0.55); margin: 0 2px; }
+.recipe-panel .nm   { color: rgba(255,255,255,0.7); font-size: 11px; }
+.recipe-panel .tip  {
+  color: rgba(255,255,255,0.55);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  border-top: 1px dashed rgba(255,255,255,0.15);
+  margin-top: 10px;
+  padding-top: 8px;
+  line-height: 1.7;
+}
+
+/* ==========================================================
+   粒子 canvas
+   ========================================================== */
+.merge-fx-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+}
+
+/* ==========================================================
+   Overlay 的 primary 按钮
+   ========================================================== */
+.scene-merge .game-overlay .btn.primary {
+  border-color: rgba(255, 150, 190, 0.75);
+  background: linear-gradient(135deg, #ff7ab0, #ff4d85);
+  color: #fff;
+  box-shadow: 0 12px 30px rgba(255, 120, 160, 0.45);
+}
+.scene-merge .game-overlay .btn.primary:hover {
+  background: linear-gradient(135deg, #ff92c1, #ff6297);
+  box-shadow: 0 18px 42px rgba(255, 130, 180, 0.55);
+}
+.scene-merge .game-overlay .round-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 200, 220, 0.15);
+  color: #ffd5e8;
+  font-size: 12px;
+  letter-spacing: 3px;
+  margin-bottom: 10px;
+}
+
+/* ==========================================================
+   响应式
+   ========================================================== */
+@media (max-width: 900px) {
+  .merge-board { right: 200px; }
+  .merge-tasks { width: 176px; }
+  .merge-item  { width: 62px; height: 62px; }
+  .merge-item .disc { font-size: 32px; }
+  .future-altar { width: 92px; height: 92px; }
+  .future-altar .ring { font-size: 36px; }
+}
+@media (max-width: 600px) {
+  .merge-board { right: 152px; }
+  .merge-tasks { width: 130px; padding: 10px 8px; }
+  .merge-item  { width: 54px; height: 54px; }
+  .merge-item .disc { font-size: 28px; }
+}

@@ -59,7 +59,7 @@
 
         <div class="hint js-hint">
           <div class="hint-title">拖动纸飞机</div>
-          <div class="hint-sub">飞向画面中央 · 开启旅程</div>
+          <div class="hint-sub">飞向画面中央 · 开始回忆我们的旅程</div>
           <svg class="hint-arrow" viewBox="0 0 200 140" aria-hidden="true">
             <path d="M15,120 Q70,10 175,40" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" stroke-dasharray="4 8" stroke-linecap="round"/>
             <polygon points="175,40 163,30 167,48" fill="rgba(255,255,255,0.85)"/>
@@ -124,7 +124,7 @@
         <div class="trail js-trail" aria-hidden="true"></div>
 
         <div class="scroll-cue js-cue" aria-hidden="true">
-          <span>继续探索</span>
+          <span>开始回忆</span>
           <div class="scroll-cue-arrow"></div>
         </div>
       </section>
